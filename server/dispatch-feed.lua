@@ -325,7 +325,7 @@ RegisterNetEvent('XS-MDT:server:callStreet', function(callId, text)
     text = Str(text, 120)
     if not text then return end
     MySQL.update.await('UPDATE mdt_cad_calls SET location = ? WHERE id = ?', { text, callId })
-    TriggerClientEvent('XS-MDT:client:callUpdated', -1, { id = callId, location = text })
+    MdtDispatchBridge.Send('XS-MDT:client:callUpdated', nil, { id = callId, location = text }, true)
 end)
 
 for id, events in pairs(Feeds) do
@@ -351,7 +351,7 @@ local function Expire()
     ]], { minutes }) or {}
     for _, r in ipairs(rows) do
         local changed = MySQL.update.await("UPDATE mdt_cad_calls SET status = 'cancelled' WHERE id = ? AND status = 'active'", { r.id })
-        if changed and changed > 0 then TriggerClientEvent('XS-MDT:client:callClosed', -1, r.id) end
+        if changed and changed > 0 then MdtDispatchBridge.Send('XS-MDT:client:callClosed', nil, r.id, true) end
     end
 end
 

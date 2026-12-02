@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.1.2] — 2026-12-01
+
+- Dispatch calls only go to responders, not everyone
+- Each department only sees its own calls
+- Call status changes stay in sync with XS-Dispatch
+- No more double pop-ups for XS-Dispatch calls
+
+Replace everything except your config.lua. No SQL to run.
+
 ## [3.1.1] — 2026-11-20
 
 - Fixed tag and button colours that did not show in game

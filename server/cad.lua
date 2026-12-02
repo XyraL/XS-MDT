@@ -6,33 +6,40 @@ local function UsesExternalDispatch()
     return MdtDispatchBridge.IsExternal()
 end
 
+local function FromXSDispatch()
+    local provider = MdtDispatchBridge.Get()
+    return provider ~= nil and provider.id == 'XS-Dispatch'
+end
+
 local function ExternalCall(call)
     local units = {}
     for _, unit in pairs(call.units or {}) do units[#units + 1] = unit end
+    local status = call.status
+    if status == 'active' then status = call.stage or 'active' end
     return {
         id = call.id, call_number = call.id, call_type = call.title or call.type,
         type = call.type, description = call.description, location = call.street,
         coords = call.coords, priority = call.priority, units = units, notes = call.notes or {},
-        status = call.status == 'active' and 'active' or call.status,
+        status = status, departments = call.departments,
         caller_name = call.caller, created_by_name = call.caller,
         created_at = os.date('!%Y-%m-%dT%H:%M:%SZ', call.createdAt or os.time()),
-        operation = call.operation, external = true,
+        operation = call.operation, external = true, origin = 'XS-Dispatch',
     }
 end
 
 AddEventHandler('XS-Dispatch:provider:mdt:callCreated', function(call)
-    if not UsesExternalDispatch() then return end
-    TriggerClientEvent('XS-MDT:client:newCall', -1, ExternalCall(call))
+    if not FromXSDispatch() then return end
+    MdtDispatchBridge.Send('XS-MDT:client:newCall', call.departments, ExternalCall(call))
 end)
 
 AddEventHandler('XS-Dispatch:provider:mdt:callClosed', function(call)
-    if not UsesExternalDispatch() then return end
-    TriggerClientEvent('XS-MDT:client:callClosed', -1, call.id)
+    if not FromXSDispatch() then return end
+    MdtDispatchBridge.Send('XS-MDT:client:callClosed', call.departments, call.id, true)
 end)
 
 AddEventHandler('XS-Dispatch:provider:mdt:callUpdated', function(call)
-    if not UsesExternalDispatch() then return end
-    TriggerClientEvent('XS-MDT:client:callUpdated', -1, ExternalCall(call))
+    if not FromXSDispatch() then return end
+    MdtDispatchBridge.Send('XS-MDT:client:callUpdated', call.departments, ExternalCall(call), true)
 end)
 
 -- Generate a unique call number: e.g. CAD-20240615-001
@@ -47,9 +54,12 @@ lib.callback.register('XS-MDT:server:getActiveCalls', function(source)
     if not HasPanel(source, 'cad') then return nil end
     if UsesExternalDispatch() then
         local result = {}
+        local viewer = MdtDispatchBridge.ViewerDept(source)
         local calls = MdtDispatchBridge.Call('getActiveCalls')
         for _, call in pairs(type(calls) == 'table' and calls or {}) do
-            if call.status == 'active' then result[#result + 1] = ExternalCall(call) end
+            if call.status == 'active' and MdtDispatchBridge.Sees(call.departments, viewer) then
+                result[#result + 1] = ExternalCall(call)
+            end
         end
         table.sort(result, function(a, b) return a.created_at > b.created_at end)
         return result
@@ -71,7 +81,7 @@ lib.callback.register('XS-MDT:server:createCall', function(source, data)
     if not HasPanel(source, 'cad') then return false end
     if UsesExternalDispatch() then
         local coords = data.coords or GetEntityCoords(GetPlayerPed(source))
-        local id, call = MdtDispatchBridge.Call('createCall', source, { type = 'custom', title = data.type, description = data.description, street = data.location, coords = coords, priority = data.priority, caller = GetPlayerName(source) })
+        local id, call = MdtDispatchBridge.Call('createCall', source, { type = 'custom', title = data.type, description = data.description, street = data.location, coords = coords, priority = data.priority, caller = GetPlayerName(source), departments = Dept.DepartmentsForCall('CUSTOM') })
         return call and ExternalCall(call) or false
     end
     local officer = exports['XS-MDT']:GetOfficerInfo(source)
@@ -106,8 +116,7 @@ lib.callback.register('XS-MDT:server:createCall', function(source, data)
     }
     activeCalls[id] = call
 
-    -- Push new call to all on-duty officers
-    TriggerClientEvent('XS-MDT:client:newCall', -1, call)
+    MdtDispatchBridge.Send('XS-MDT:client:newCall', Dept.DepartmentsForCall('CUSTOM'), call)
     exports['XS-MDT']:AuditLog('CAD Call Created', officer.name, callNumber .. ': ' .. data.type .. ' @ ' .. data.location)
     return call
 end)
@@ -137,12 +146,11 @@ lib.callback.register('XS-MDT:server:respondToCall', function(source, callId)
     })
     MySQL.update.await('UPDATE mdt_cad_calls SET units = ? WHERE id = ?', { json.encode(units), callId })
 
-    -- Notify all clients of unit update
-    TriggerClientEvent('XS-MDT:client:callUpdated', -1, {
+    MdtDispatchBridge.Send('XS-MDT:client:callUpdated', nil, {
         id = callId,
         units = units,
         status = 'enroute',
-    })
+    }, true)
     exports['XS-MDT']:LogBodyCam(source, 'CALL_RESPONDED', 'Call ID: ' .. callId)
     return true
 end)
@@ -156,13 +164,13 @@ lib.callback.register('XS-MDT:server:updateCallStatus', function(source, data)
         data.status, data.callId
     })
 
-    TriggerClientEvent('XS-MDT:client:callUpdated', -1, {
+    MdtDispatchBridge.Send('XS-MDT:client:callUpdated', nil, {
         id = data.callId,
         status = data.status,
-    })
+    }, true)
 
     if data.status == 'completed' or data.status == 'cancelled' then
-        TriggerClientEvent('XS-MDT:client:callClosed', -1, data.callId)
+        MdtDispatchBridge.Send('XS-MDT:client:callClosed', nil, data.callId, true)
         activeCalls[data.callId] = nil
     end
 
@@ -186,7 +194,7 @@ lib.callback.register('XS-MDT:server:addCallNote', function(source, data)
     }
 
     MySQL.update.await('UPDATE mdt_cad_calls SET notes = ? WHERE id = ?', { json.encode(notes), data.callId })
-    TriggerClientEvent('XS-MDT:client:callNoteAdded', -1, { callId = data.callId, notes = notes })
+    MdtDispatchBridge.Send('XS-MDT:client:callNoteAdded', nil, { callId = data.callId, notes = notes }, true)
     return true
 end)
 

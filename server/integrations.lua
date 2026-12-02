@@ -81,6 +81,40 @@ end
 
 function MdtDispatchBridge.IsExternal() return MdtDispatchBridge.Get() ~= nil end
 
+function MdtDispatchBridge.ViewerDept(src)
+    local player = Framework.GetPlayer(src)
+    local job = player and player.PlayerData and player.PlayerData.job
+    return job and Dept.OfJob(job.name) or nil
+end
+
+function MdtDispatchBridge.Sees(departments, dept)
+    if not dept then return false end
+    if type(departments) ~= 'table' or #departments == 0 then return true end
+    for _, candidate in ipairs(departments) do
+        if candidate == dept then return true end
+    end
+    return false
+end
+
+function MdtDispatchBridge.Recipients(departments, anyDuty)
+    local out = {}
+    for psrc, p in pairs(Framework.GetPlayers()) do
+        local job = p.PlayerData and p.PlayerData.job
+        local dept = job and Dept.OfJob(job.name)
+        if dept and MdtDispatchBridge.Sees(departments, dept) and Dept.HasPanel(job.name, 'cad')
+            and (anyDuty or not Config.OnDutyOnly or job.onduty) then
+            out[#out + 1] = tonumber(psrc)
+        end
+    end
+    return out
+end
+
+function MdtDispatchBridge.Send(event, departments, payload, anyDuty)
+    for _, psrc in ipairs(MdtDispatchBridge.Recipients(departments, anyDuty)) do
+        TriggerClientEvent(event, psrc, payload)
+    end
+end
+
 function MdtDispatchBridge.Call(method, ...)
     local provider = MdtDispatchBridge.Get()
     if not provider or type(provider[method]) ~= 'function' then return false, 'unsupported capability' end
@@ -119,10 +153,11 @@ exports('IngestDispatchUpdate', function(action, call, envelope)
         status=call.status, caller_name=call.caller_name or call.caller,
         created_at=call.created_at or os.date('!%Y-%m-%dT%H:%M:%SZ', call.createdAt or os.time()),
         operation=call.operation, external=true, provider=envelope.origin, revision=revision,
+        origin=tostring(envelope.origin or 'external'), departments=call.departments,
     }
-    if action == 'closed' then TriggerClientEvent('XS-MDT:client:callClosed', -1, call.id)
-    elseif action == 'created' then TriggerClientEvent('XS-MDT:client:newCall', -1, normalized)
-    else TriggerClientEvent('XS-MDT:client:callUpdated', -1, normalized) end
+    if action == 'closed' then MdtDispatchBridge.Send('XS-MDT:client:callClosed', call.departments, call.id, true)
+    elseif action == 'created' then MdtDispatchBridge.Send('XS-MDT:client:newCall', call.departments, normalized)
+    else MdtDispatchBridge.Send('XS-MDT:client:callUpdated', call.departments, normalized, true) end
     return true
 end)
 
