@@ -2,7 +2,7 @@
 
 ## [3.2.0] — 2026-12-07
 
-- Works with Nano's ambulance job and nn_dispatch
+- Works with Nano's ambulance job and dispatch
 - Shows if a patient is down, unconscious or dead
 - Gunshots and crimes get reported with XS-Dispatch
 - BOLO and warrant alerts only go to police
