@@ -227,18 +227,11 @@ RegisterNetEvent('XS-MDT:server:autoDispatch')
 AddEventHandler('XS-MDT:server:autoDispatch', function(data)
     local src = source
     if type(data) ~= 'table' then return end
-    if MdtDispatchBridge.IsExternal() then
-        MdtDispatchBridge.Call('createCall', src, {
-            type = data and string.lower(data.callType or 'custom') or 'custom',
-            title = data and data.callType or 'Dispatch Call', description = data and data.description,
-            street = data and data.street, coords = data and data.coords, caller = GetPlayerName(src),
-        })
-        return
-    end
     local player = Framework.GetPlayer(src)
     if not player then return end
 
-    local callType = data.callType or 'CUSTOM'
+    local callType = tostring(data.callType or 'CUSTOM'):upper():gsub('[^%w_]', ''):sub(1, 32)
+    if callType == '' then callType = 'CUSTOM' end
 
     -- Check suppression and filters before doing anything
     if not IsAllowed(callType, data, src) then return end
@@ -255,6 +248,20 @@ AddEventHandler('XS-MDT:server:autoDispatch', function(data)
 
     if _recentCalls[key] and (os.time() - _recentCalls[key]) < 60 then return end
     _recentCalls[key] = os.time()
+
+    if MdtDispatchBridge.IsExternal() then
+        local here = GetEntityCoords(GetPlayerPed(src))
+        local c = type(data.coords) == 'table' and data.coords or {}
+        local coords = vector3(tonumber(c.x) or here.x, tonumber(c.y) or here.y, tonumber(c.z) or here.z)
+        if #(coords - here) > 150.0 then coords = here end
+        MdtDispatchBridge.Call('createCall', src, {
+            type = string.lower(callType), title = CALL_LABELS[callType] or 'Dispatch Call',
+            description = type(data.description) == 'string' and data.description:sub(1, 300) or nil,
+            street = type(data.street) == 'string' and data.street:sub(1, 100) or nil,
+            coords = coords, caller = 'Anonymous', departments = Dept.DepartmentsForCall(callType),
+        })
+        return
+    end
 
     local pd = player.PlayerData
     local callerName = pd.charinfo.firstname .. ' ' .. pd.charinfo.lastname

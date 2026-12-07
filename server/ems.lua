@@ -147,6 +147,7 @@ lib.callback.register('XS-MDT:server:getMedicalRecord', function(source, citizen
     return {
         civilian = civ,
         record   = rec,
+        downState = MdtMedical.Status(citizenid),
         history  = MySQL.query.await(
             'SELECT * FROM mdt_medical_history WHERE citizenid = ? ORDER BY created_at DESC LIMIT 50',
             { citizenid }) or {},

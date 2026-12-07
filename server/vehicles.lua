@@ -150,7 +150,7 @@ lib.callback.register('XS-MDT:server:flagVehicleStolen', function(source, data)
     })
 
     -- Notify all on-duty officers
-    TriggerClientEvent('XS-MDT:client:boloAlert', -1, {
+    MdtDispatchBridge.SendPanel('XS-MDT:client:boloAlert', 'bolos', {
         type = 'vehicle',
         plate = data.plate,
         description = data.description or 'No additional description',

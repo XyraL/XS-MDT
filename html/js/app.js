@@ -697,6 +697,16 @@ function skeletonCard(rows = 3) {
 // Use on every value that originated from a person. Numbers, ids, dates and
 // enum values from our own code do not need it, and wrapping them only adds
 // noise.
+function downTag(state) {
+    const tags = {
+        up: '<span class="tag tag-green">CONSCIOUS</span>',
+        knockout: '<span class="tag tag-orange">UNCONSCIOUS</span>',
+        downed: '<span class="tag tag-red">DOWN</span>',
+        dead: '<span class="tag tag-red">DEAD</span>',
+    };
+    return tags[state] || '';
+}
+
 function esc(value) {
     if (value === null || value === undefined) return '';
     return String(value)

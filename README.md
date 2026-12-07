@@ -31,7 +31,7 @@
 - **Live map panel** — Leaflet tile map of San Andreas with department-coloured
   unit markers, heading arrows, active CAD calls, follow-a-unit, and click-to-waypoint
 - **Department call routing** — `Config.CallRouting` decides who is alerted: medical goes to EMS, structure fires to Fire *and* EMS, crashes to all three. Panic and backup always reach everyone
-- **Works with your dispatch** — Alerts from ps-dispatch, qs-dispatch, cd_dispatch, core_dispatch, rcore_dispatch or linden_outlawalert land on the CAD, and MDT calls pop up in them
+- **Works with your dispatch** — Alerts from ps-dispatch, qs-dispatch, cd_dispatch, core_dispatch, rcore_dispatch, linden_outlawalert or nn_dispatch land on the CAD, and MDT calls pop up in them. With Nano's ambulance job, profiles show if someone is down
 - **Data separation** — EMS and Fire see identity and medical data; criminal history, warrants and officer notes stay with Police
 
 ### Records
@@ -361,7 +361,7 @@ Config.BodyCam = {
 ## Your Dispatch Script
 
 The MDT works alongside `ps-dispatch`, `qs-dispatch`, `cd_dispatch`,
-`core_dispatch`, `rcore_dispatch` and `linden_outlawalert`, both ways:
+`core_dispatch`, `rcore_dispatch`, `linden_outlawalert` and `nn_dispatch`, both ways:
 
 - **Alerts out.** Every call the MDT creates (manual calls, panic, backup,
   `CreateDispatchCall`) also pops up in your dispatch.

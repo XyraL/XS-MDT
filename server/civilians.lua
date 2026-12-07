@@ -153,6 +153,7 @@ lib.callback.register('XS-MDT:server:getCivilianProfile', function(source, citiz
     if CanSeeCriminal(source) then civilian.custody = MdtPolice.Profile(citizenid) end
 
     civilian.canSeeCriminal = CanSeeCriminal(source)
+    civilian.downState = MdtMedical.Status(citizenid)
     civilian.canSeeMedical  = CanSeeMedical(source)
     return civilian
 end)

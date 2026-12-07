@@ -72,7 +72,7 @@ AddEventHandler('XS-PoliceSystem:server:plateFlagged', function(plate, reason, o
         INSERT INTO mdt_bolos (type, description, reason, plate, issued_by, issued_by_name)
         VALUES ('vehicle', ?, ?, ?, 'XS-PoliceSystem', ?)
     ]], { 'Flagged plate ' .. plate, tostring(reason or ''):sub(1, 255), plate, by })
-    TriggerClientEvent('XS-MDT:client:boloAlert', -1, {
+    MdtDispatchBridge.SendPanel('XS-MDT:client:boloAlert', 'bolos', {
         id = id, type = 'vehicle', description = 'Flagged plate ' .. plate, reason = reason, plate = plate, issuedBy = by,
     })
     exports['XS-MDT']:AuditLog('BOLO Issued', by, 'vehicle: Flagged plate ' .. plate)
@@ -84,7 +84,7 @@ AddEventHandler('XS-PoliceSystem:server:plateUnflagged', function(plate)
     local rows = MySQL.query.await("SELECT id FROM mdt_bolos WHERE active = 1 AND UPPER(REPLACE(plate, ' ', '')) = ?", { plate }) or {}
     for _, row in ipairs(rows) do
         MySQL.update.await("UPDATE mdt_bolos SET active = 0, cleared_by = 'XS-PoliceSystem', cleared_at = NOW() WHERE id = ?", { row.id })
-        TriggerClientEvent('XS-MDT:client:boloCleared', -1, row.id)
+        MdtDispatchBridge.SendPanel('XS-MDT:client:boloCleared', 'bolos', row.id, true)
     end
     if #rows > 0 then exports['XS-MDT']:AuditLog('BOLO Cleared', 'XS-PoliceSystem', 'Plate ' .. plate) end
 end)

@@ -18,7 +18,7 @@ lib.callback.register('XS-MDT:server:issueBolo', function(source, data)
     ]], { data.type or 'person', data.description, data.reason, data.plate, data.image, officer.citizenid, officer.name })
 
     -- Broadcast to all on-duty officers
-    TriggerClientEvent('XS-MDT:client:boloAlert', -1, {
+    MdtDispatchBridge.SendPanel('XS-MDT:client:boloAlert', 'bolos', {
         id = id,
         type = data.type or 'person',
         description = data.description,
@@ -41,7 +41,7 @@ lib.callback.register('XS-MDT:server:clearBolo', function(source, boloId)
     })
     if row and row.plate and row.plate ~= '' then MdtPolice.UnflagPlate(row.plate) end
     -- Notify clients to remove the BOLO from their boards
-    TriggerClientEvent('XS-MDT:client:boloCleared', -1, boloId)
+    MdtDispatchBridge.SendPanel('XS-MDT:client:boloCleared', 'bolos', boloId, true)
     exports['XS-MDT']:AuditLog('BOLO Cleared', officer.name, 'BOLO ID: ' .. boloId)
     return true
 end)

@@ -305,6 +305,7 @@ async function openMedicalRecord(citizenid) {
                 DOB ${civ.dob || '—'} · ${civ.gender || '—'} · ${civ.phone || 'no phone'}
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                ${downTag(d.downState)}
                 ${rec.blood_type ? `<span class="tag tag-red"><i class="i i-droplet"></i> ${rec.blood_type}</span>` : ''}
                 ${Number(rec.dnr) ? '<span class="tag tag-orange"><i class="i i-alert"></i> DNR</span>' : ''}
                 ${Number(rec.organ_donor) ? '<span class="tag tag-green">ORGAN DONOR</span>' : ''}

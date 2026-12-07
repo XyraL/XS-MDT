@@ -109,6 +109,15 @@ function MdtDispatchBridge.Recipients(departments, anyDuty)
     return out
 end
 
+function MdtDispatchBridge.SendPanel(event, panel, payload, anyDuty)
+    for psrc, p in pairs(Framework.GetPlayers()) do
+        local job = p.PlayerData and p.PlayerData.job
+        if job and Dept.HasPanel(job.name, panel) and (anyDuty or not Config.OnDutyOnly or job.onduty) then
+            TriggerClientEvent(event, tonumber(psrc), payload)
+        end
+    end
+end
+
 function MdtDispatchBridge.Send(event, departments, payload, anyDuty)
     for _, psrc in ipairs(MdtDispatchBridge.Recipients(departments, anyDuty)) do
         TriggerClientEvent(event, psrc, payload)

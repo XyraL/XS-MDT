@@ -419,6 +419,7 @@ function renderCivilianProfile(data) {
                 <div class="profile-name">
                     ${esc(data.firstname)} ${esc(data.lastname)}
                     ${hasWarrant ? '<span class="tag tag-red">ACTIVE WARRANT</span>' : ''}
+                    ${downTag(data.downState)}
                     ${flags.map(f => `<span class="tag tag-orange">${esc(f)}</span>`).join('')}
                 </div>
                 ${(data.aliases || []).length ? `

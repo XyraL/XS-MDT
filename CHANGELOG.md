@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.2.0] — 2026-12-07
+
+- Works with Nano's ambulance job and nn_dispatch
+- Shows if a patient is down, unconscious or dead
+- Gunshots and crimes get reported with XS-Dispatch
+- BOLO and warrant alerts only go to police
+- Shooters are no longer named on shots fired calls
+
+Replace everything except your config.lua. No SQL to run.
+
 ## [3.1.2] — 2026-12-01
 
 - Dispatch calls only go to responders, not everyone

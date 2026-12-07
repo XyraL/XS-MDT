@@ -174,6 +174,20 @@ Adapters['linden_outlawalert'] = function(call)
     })
 end
 
+MdtNanoSent = MdtNanoSent or {}
+
+Adapters['nn_dispatch'] = function(call, res)
+    local c = Vec(call.coords)
+    MdtNanoSent[#MdtNanoSent + 1] = { title = call.label, x = c.x, y = c.y, t = os.time() }
+    exports[res]:SendAlert({
+        title = call.label, message = Details(call), code = Code(call),
+        priority = call.priority == 1 and 1 or 2, jobs = call.jobs, coords = c,
+        blip = { sprite = 161, colour = Colour(call), flash = call.priority == 1, time = 300000 },
+    })
+end
+
+local SELF_DETECTING = { nn_dispatch = false }
+
 local alertsOn, callsOn, running = {}, {}, {}
 
 MdtMirroring = false
@@ -232,7 +246,11 @@ local function Resolve()
     for _, id in ipairs(alerts) do alertsOn[id] = true end
     for _, id in ipairs(calls) do callsOn[id] = true end
 
-    GlobalState['xs-mdt:feed'] = #calls > 0 and not MdtDispatchBridge.IsExternal()
+    local detecting = 0
+    for _, id in ipairs(calls) do
+        if SELF_DETECTING[id] ~= false then detecting = detecting + 1 end
+    end
+    GlobalState['xs-mdt:feed'] = detecting > 0 and not MdtDispatchBridge.IsExternal()
 
     local report = Names(alerts) .. '|' .. Names(calls)
     if report == lastReport then return end

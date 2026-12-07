@@ -4,9 +4,19 @@ local function InternalDetectionActive()
     if Config.DispatchProvider == 'internal' then return true end
     if Config.DispatchProvider ~= 'auto' then return false end
     for _, adapter in ipairs(Config.DispatchAdapters or {}) do
-        if adapter.resource and GetResourceState(adapter.resource) == 'started' then return false end
+        if adapter.id ~= 'XS-Dispatch' and adapter.resource and GetResourceState(adapter.resource) == 'started' then return false end
     end
     return true
+end
+
+local QUIET_WEAPONS = {
+    [GetHashKey('WEAPON_STUNGUN')] = true, [GetHashKey('WEAPON_STUNGUN_MP')] = true, [GetHashKey('WEAPON_FLARE')] = true, [GetHashKey('WEAPON_FLAREGUN')] = true,
+    [GetHashKey('WEAPON_SNOWBALL')] = true, [GetHashKey('WEAPON_BALL')] = true, [GetHashKey('WEAPON_FIREEXTINGUISHER')] = true, [GetHashKey('WEAPON_PETROLCAN')] = true,
+}
+
+local function OnDutyResponder()
+    local job = Framework.GetJob()
+    return job ~= nil and job.onduty and Dept.OfJob(job.name) ~= nil
 end
 
 -- Suppression table: callType -> true means blocked
@@ -52,17 +62,23 @@ local function SendDispatch(callType, description, coords, custom)
     })
 end
 
--- Gunshot detection (native GTA event)
 local _lastShotAlert = 0
-AddEventHandler('gameEventTriggered', function(name, args)
-    if name ~= 'CEventGunShot' then return end
-    if IsSuppr('SHOTS_FIRED') then return end
-    local now = GetGameTimer()
-    if now - _lastShotAlert < 15000 then return end
-    _lastShotAlert = now
-    local ped    = PlayerPedId()
-    local coords = GetEntityCoords(ped)
-    SendDispatch('SHOTS_FIRED', 'Shots fired reported in the area.', coords)
+CreateThread(function()
+    while true do
+        local ped = PlayerPedId()
+        if not IsPedArmed(ped, 4) then
+            Wait(500)
+        else
+            Wait(0)
+            if IsPedShooting(ped) and GetGameTimer() - _lastShotAlert > 15000 then
+                local weapon = GetSelectedPedWeapon(ped)
+                if not QUIET_WEAPONS[weapon] and not IsPedCurrentWeaponSilenced(ped) and not OnDutyResponder() and not IsSuppr('SHOTS_FIRED') then
+                    _lastShotAlert = GetGameTimer()
+                    SendDispatch('SHOTS_FIRED', 'Shots fired reported in the area.', GetEntityCoords(ped))
+                end
+            end
+        end
+    end
 end)
 
 -- Fight / assault detection — requires sustained melee combat to avoid

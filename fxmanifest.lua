@@ -3,7 +3,7 @@ game 'gta5'
 
 name 'XS-MDT'
 description 'Multi-department MDT (Police / EMS / Fire) with CAD integration for QBox and QBCore'
-version '3.1.2'
+version '3.2.0'
 author 'XyraL'
 
 shared_scripts {
@@ -37,6 +37,7 @@ server_scripts {
     'server/main.lua',
     'server/schema-check.lua',
     'server/integrations.lua',
+    'server/medical.lua',
     'server/evidence-bridge.lua',
     'server/policesystem.lua',
     'server/dispatch-adapters.lua',

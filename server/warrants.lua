@@ -38,7 +38,7 @@ lib.callback.register('XS-MDT:server:issueWarrant', function(source, data)
 
     -- Notify all on-duty officers
     local civName = MySQL.scalar.await("SELECT CONCAT(firstname, ' ', lastname) FROM mdt_civilians WHERE citizenid = ?", { data.citizenid })
-    TriggerClientEvent('XS-MDT:client:warrantAlert', -1, {
+    MdtDispatchBridge.SendPanel('XS-MDT:client:warrantAlert', 'warrants', {
         subject = civName or data.citizenid,
         charges = data.charges,
         issuedBy = officer.name,

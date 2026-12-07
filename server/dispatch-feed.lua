@@ -202,6 +202,56 @@ Feeds['linden_outlawalert'] = {
     end,
 }
 
+local function NanoData(row)
+    if type(row) ~= 'table' then return nil end
+    for _, key in ipairs({ 'alert', 'data', 'payload' }) do
+        local v = row[key]
+        if type(v) == 'string' then
+            local ok, decoded = pcall(json.decode, v)
+            v = ok and decoded or nil
+        end
+        if type(v) == 'table' then return v end
+    end
+    return row
+end
+
+local function NanoOurs(title, coords)
+    local now = os.time()
+    for i = #MdtNanoSent, 1, -1 do
+        local s = MdtNanoSent[i]
+        if now - s.t > 30 then
+            table.remove(MdtNanoSent, i)
+        elseif s.title == title then
+            local dx, dy = s.x - coords.x, s.y - coords.y
+            if dx * dx + dy * dy <= 30.0 * 30.0 then
+                table.remove(MdtNanoSent, i)
+                return true
+            end
+        end
+    end
+    return false
+end
+
+MdtNanoSent = MdtNanoSent or {}
+
+Feeds['nn_dispatch'] = {
+    ['nn_dispatch:call:recorded'] = function(row, id)
+        local data = NanoData(row)
+        if not data then return nil end
+        local coords = Coords(data.coords or row.coords) or Coords({ x = data.x or row.x, y = data.y or row.y, z = data.z or row.z })
+        if not coords then return nil end
+        local title = Str(data.title or row.title, 80)
+        if NanoOurs(data.title or row.title, coords) then return nil end
+        return {
+            kind = data.code or title, code = data.code or row.code, title = title,
+            details = Lines({ data.message or row.message or false }), street = data.street or row.street, coords = coords,
+            priority = (tonumber(data.priority or row.priority) or 2) <= 1 and 1 or 2,
+            jobs = data.jobs or row.jobs, caller = data.caller or row.caller,
+            ref = row.id or data.id or id,
+        }
+    end,
+}
+
 local recent, perPlayer, pendingStreet = {}, {}, {}
 
 local function Departments(jobs)
@@ -338,6 +388,23 @@ for id, events in pairs(Feeds) do
         end)
     end
 end
+
+local NANO_CLOSED = { cleared = true, closed = true, done = true, expired = true, cancelled = true, completed = true, resolved = true }
+
+RegisterNetEvent('nn_dispatch:call:updated', function(row, id)
+    if MdtMirroring or not MdtDispatchFeeding('nn_dispatch') then return end
+    local data = NanoData(row) or {}
+    local ref = Str((type(row) == 'table' and row.id) or data.id or id, 64)
+    if not ref then return end
+    local status = tostring(data.status or (type(row) == 'table' and row.status) or ''):lower()
+    local closed = NANO_CLOSED[status] or data.cleared == true or (type(row) == 'table' and (row.cleared == true or row.clearedAt ~= nil or row.cleared_at ~= nil))
+    if not closed then return end
+    local rows = MySQL.query.await("SELECT id FROM mdt_cad_calls WHERE origin = 'nn_dispatch' AND external_id = ? AND status = 'active'", { ref }) or {}
+    for _, r in ipairs(rows) do
+        local changed = MySQL.update.await("UPDATE mdt_cad_calls SET status = 'cancelled' WHERE id = ? AND status = 'active'", { r.id })
+        if changed and changed > 0 then MdtDispatchBridge.Send('XS-MDT:client:callClosed', nil, r.id, true) end
+    end
+end)
 
 local function Expire()
     local minutes = Config.DispatchCallsExpire == nil and 30 or tonumber(Config.DispatchCallsExpire) or 0
